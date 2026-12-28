@@ -210,9 +210,21 @@ augment_platform_block = raw"""
         end
     end
 
+    # Whether the preference `compat` is `false`: then only the system driver is used.
+    function _compat_disabled()
+        val = try
+            uuid = Base.UUID("4ee394cb-3365-5eb0-8335-949819d2adfc")
+            get(Base.get_preferences(uuid), "compat", missing)
+        catch
+            missing
+        end
+        return val === false || (val isa AbstractString && tryparse(Bool, val) === false)
+    end
+
     function augment_platform!(platform::Platform)
         haskey(platform, "tegra") && return platform
-        platform["tegra"] = _tegra_artifact_generation()
+        # "disabled" matches no artifact, so there is nothing to install, load or bundle
+        platform["tegra"] = _compat_disabled() ? "disabled" : _tegra_artifact_generation()
         return platform
     end"""
 
