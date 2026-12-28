@@ -125,11 +125,32 @@ function check()
              CUDA_Compiler_jll directories in $compiled and restart Julia."""
 end
 
+# the runtime libraries may link against libraries from CUDA_Compiler_jll with
+# major-versioned sonames (e.g. libnvJitLink), so detect the mismatched pairs
+# that can result from setting the version preference on only one of the JLLs
+# (e.g. from a LocalPreferences.toml predating the runtime/compiler split).
+function check_versions()
+    cuda = tags(JLL.host_platform::Platform)["cuda"]
+    cuda == "none" && return
+    isdefined(JLL.CUDA_Compiler_jll, :cuda_version) || return
+    runtime = VersionNumber(cuda)
+    compiler = Base.thisminor(JLL.CUDA_Compiler_jll.cuda_version)
+    if compiler.major != runtime.major
+        @error """CUDA_Runtime_jll provides CUDA $runtime, but CUDA_Compiler_jll provides CUDA $compiler.
+                  These versions need to have the same major version; call `CUDA.set_runtime_version!` to
+                  reconfigure both, or remove stale entries from your LocalPreferences.toml."""
+    elseif compiler < runtime
+        @warn """CUDA_Runtime_jll provides CUDA $runtime, which is newer than CUDA_Compiler_jll's CUDA $compiler.
+                 This is an unsupported combination; call `CUDA.set_runtime_version!` to reconfigure both."""
+    end
+end
+
 function __init__()
     # Pkg's artifact selection includes this file into `Main` of a separate process
     # (where `JLL` is `Main`)
     isdefined(JLL, :host_platform) || return
     try
+        check_versions()
         check()
     catch err
         @debug "Could not check the CUDA toolkit selection" exception=(err, catch_backtrace())
