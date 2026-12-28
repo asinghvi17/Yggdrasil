@@ -153,31 +153,12 @@ for version in reverse(toolkit_versions)
                 (; dependencies=[dependencies;
                                  BuildDependency(PackageSpec(name="CUDA_SDK_jll", version="10.2.89"))],
                    script=get_script(), platforms=[augmented_platform], products=get_products(platform),
-                   sources=[], init_block=""
+                   sources=[]
             ))
         else
-            # the runtime libraries may link against libraries from CUDA_Compiler_jll with
-            # major-versioned sonames (e.g. libnvJitLink), so detect the mismatched pairs
-            # that can result from setting the version preference on only one of the JLLs
-            # (e.g. from a LocalPreferences.toml predating the runtime/compiler split).
-            init_block = """
-                if isdefined(CUDA_Compiler_jll, :cuda_version)
-                    let runtime = v"$(version.major).$(version.minor)",
-                        compiler = Base.thisminor(CUDA_Compiler_jll.cuda_version)
-                        if compiler.major != runtime.major
-                            @error \"\"\"CUDA_Runtime_jll provides CUDA \$runtime, but CUDA_Compiler_jll provides CUDA \$compiler.
-                                       These versions need to have the same major version; call `CUDA.set_runtime_version!` to
-                                       reconfigure both, or remove stale entries from your LocalPreferences.toml.\"\"\"
-                        elseif compiler < runtime
-                            @warn \"\"\"CUDA_Runtime_jll provides CUDA \$runtime, which is newer than CUDA_Compiler_jll's CUDA \$compiler.
-                                      This is an unsupported combination; call `CUDA.set_runtime_version!` to reconfigure both.\"\"\"
-                        end
-                    end
-                end"""
             push!(builds,
                 (; dependencies, script, platforms=[augmented_platform], products=get_products(platform),
-                   sources=get_sources("cuda", components; version, platform=augmented_platform),
-                   init_block
+                   sources=get_sources("cuda", components; version, platform=augmented_platform)
             ))
         end
     end
@@ -201,6 +182,6 @@ for (i,build) in enumerate(builds)
     build_tarballs(i == lastindex(builds) ? non_platform_ARGS : non_reg_ARGS,
                    name, version, build.sources, build.script,
                    build.platforms, build.products, build.dependencies;
-                   julia_compat="1.10", augment_platform_block, init_block=build.init_block,
+                   julia_compat="1.10", augment_platform_block,
                    lazy_artifacts=true, dont_dlopen=true)
 end
